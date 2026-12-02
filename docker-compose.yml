@@ -1,0 +1,124 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: chat-with-your-docs-postgres
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB:-chatdocs}
+      - POSTGRES_USER=${POSTGRES_USER:-chatdocs}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-chatdocs}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-chatdocs} -d ${POSTGRES_DB:-chatdocs}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  mlflow:
+    build:
+      context: ./mlflow
+      dockerfile: Dockerfile
+    container_name: chat-with-your-docs-mlflow
+    ports:
+      - "5000:5000"
+    environment:
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_DB=${POSTGRES_DB:-chatdocs}
+      - POSTGRES_USER=${POSTGRES_USER:-chatdocs}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-chatdocs}
+      - MLFLOW_DB=${MLFLOW_DB:-mlflow}
+    volumes:
+      - mlflow_data:/mlflow/artifacts
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:5000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: chat-with-your-docs-backend
+    ports:
+      - "8000:8000"
+    models:
+      llm:
+        endpoint_var: LLM_URL
+        model_var: LLM_MODEL
+      embedder:
+        endpoint_var: EMBEDDING_URL
+        model_var: EMBEDDING_MODEL
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-chatdocs}:${POSTGRES_PASSWORD:-chatdocs}@postgres:5432/${POSTGRES_DB:-chatdocs}
+      - EMBEDDING_DIM=${EMBEDDING_DIM:-768}
+      - MLFLOW_TRACKING_URI=http://mlflow:5000
+      - MLFLOW_EXPERIMENT_NAME=${MLFLOW_EXPERIMENT_NAME:-chat-with-your-docs}
+      - MLFLOW_PUBLIC_URL=${MLFLOW_PUBLIC_URL:-http://localhost:5000}
+      - DATA_DIR=/app/data
+      - MAX_UPLOAD_MB=${MAX_UPLOAD_MB:-25}
+      - CORS_ORIGINS=http://localhost:3000
+      - SESSION_TTL_HOURS=${SESSION_TTL_HOURS:-24}
+      - RATE_LIMIT_CHAT_PER_MIN=${RATE_LIMIT_CHAT_PER_MIN:-30}
+      - RATE_LIMIT_UPLOAD_PER_MIN=${RATE_LIMIT_UPLOAD_PER_MIN:-20}
+      - COOKIE_SECURE=${COOKIE_SECURE:-false}
+      - DEEPEVAL_TELEMETRY_OPT_OUT=YES
+      - DEEPEVAL_GUARDS_ENABLED=${DEEPEVAL_GUARDS_ENABLED:-true}
+      - TOPICAL_GUARD_ENABLED=${TOPICAL_GUARD_ENABLED:-false}
+      - ALLOWED_TOPICS=${ALLOWED_TOPICS:-greetings,uploaded documents,document question answering,document summarization,job descriptions,resumes,roles,skills,requirements,contracts,policies,reports,technical docs,citations}
+    extra_hosts:
+      - "model-runner.docker.internal:host-gateway"
+    volumes:
+      - backend_data:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mlflow:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: chat-with-your-docs-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - BACKEND_URL=http://backend:8000
+    depends_on:
+      - backend
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+models:
+  llm:
+    model: ${DMR_LLM_MODEL:-ai/gemma3}
+    context_size: 8192
+  embedder:
+    model: ${DMR_EMBEDDING_MODEL:-ai/embeddinggemma-2:740m}
+
+volumes:
+  postgres_data:
+  mlflow_data:
+  backend_data:
