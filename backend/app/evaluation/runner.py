@@ -8,7 +8,7 @@ import mlflow
 from mlflow.genai.scorers import scorer
 from openai import OpenAI
 from app.core.config import settings
-from app.core.guardrails import verify_answer_citations
+from app.guardrails import verify_answer_citations
 from app.core.schemas import EvaluationRunSummary
 from app.core.security import generate_session_token, hash_token, sha256_bytes
 from app.ingestion.parser import parse_file_bytes

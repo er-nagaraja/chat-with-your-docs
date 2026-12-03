@@ -7,7 +7,7 @@ from app.api.documents import router as documents_router
 from app.api.evaluations import router as evaluations_router
 from app.api.observability import router as observability_router
 from app.core.config import settings
-from app.core.deepeval_guards import DeepEvalGuardrailService
+from app.guardrails import GuardrailService
 from app.core.security import SlidingWindowRateLimiter
 from app.observability.logging import configure_structured_logging
 from app.observability.mlflow_setup import init_mlflow, is_mlflow_enabled
@@ -37,7 +37,7 @@ def create_app() -> FastAPI:
         app.state.embedder = embedder
         app.state.retriever = retriever
         app.state.rag_graph = rag_graph
-        app.state.guardrail_service = DeepEvalGuardrailService()
+        app.state.guardrail_service = GuardrailService()
         app.state.rate_limiter = SlidingWindowRateLimiter(window_seconds=60)
         try:
             yield

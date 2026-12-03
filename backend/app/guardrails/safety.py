@@ -85,7 +85,7 @@ def _extract_json_text(raw: str) -> str:
     return text
 
 
-class DockerModelRunnerJudge(DeepEvalBaseLLM):
+class GuardModel(DeepEvalBaseLLM):
     """DeepEvalBaseLLM adapter routing guard evaluations to Docker Model Runner."""
 
     def __init__(self) -> None:
@@ -228,7 +228,7 @@ class DockerModelRunnerJudge(DeepEvalBaseLLM):
         return f"dmr/{self._model_name}"
 
 
-def _build_guard(guard_cls: Any, judge: DockerModelRunnerJudge, **candidate_kwargs: Any) -> Any:
+def _build_guard(guard_cls: Any, judge: GuardModel, **candidate_kwargs: Any) -> Any:
     """Instantiate a DeepEval guard passing accepted parameters and attaching the judge."""
     sig = inspect.signature(guard_cls.__init__)
     params = sig.parameters
@@ -272,11 +272,11 @@ def _normalize_safety_level(raw: Any, breached: bool) -> str:
     return "unsafe" if breached else "safe"
 
 
-class DeepEvalGuardrailService:
+class GuardrailService:
     """Lean, fast realtime DeepEval 4.3.6 input & output guards backed by Docker Model Runner."""
 
     def __init__(self) -> None:
-        self.judge = DockerModelRunnerJudge()
+        self.judge = GuardModel()
         self.allowed_topics = [
             t.strip() for t in settings.allowed_topics.split(",") if t.strip()
         ]
@@ -312,7 +312,7 @@ class DeepEvalGuardrailService:
                     _build_guard(
                         CybersecurityGuard,
                         self.judge,
-                        purpose="Grounded document Q&A assistant",
+                        purpose="Document Assistant Q&A",
                         guard_type=input_type,
                         model=self.judge,
                     ),
@@ -442,7 +442,7 @@ class DeepEvalGuardrailService:
                 reason=f"Guard evaluation failed: {type(exc).__name__}",
             )
 
-    @mlflow.trace(name="deepeval_input_guards")
+    @mlflow.trace(name="input_guards")
     def check_input(
         self,
         user_input: str,
@@ -557,7 +557,7 @@ class DeepEvalGuardrailService:
 
         return all(v.passed for v in verdicts), verdicts
 
-    @mlflow.trace(name="deepeval_output_guards")
+    @mlflow.trace(name="output_guards")
     def check_output(
         self,
         *,

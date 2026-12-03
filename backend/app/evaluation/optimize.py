@@ -7,7 +7,7 @@ from mlflow.genai.optimize.optimizers import MetaPromptOptimizer
 from mlflow.genai.scorers import scorer
 from openai import OpenAI
 from app.core.config import settings
-from app.core.guardrails import verify_answer_citations
+from app.guardrails import verify_answer_citations
 from app.core.schemas import Citation
 from app.observability.mlflow_setup import init_mlflow
 from app.prompts.registry import ensure_default_prompt_registered

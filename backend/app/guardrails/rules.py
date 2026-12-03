@@ -51,7 +51,7 @@ def validate_question_input(question: str) -> str:
     return trimmed
 
 
-@mlflow.trace(name="verify_answer_citations")
+@mlflow.trace(name="verify_citations")
 def verify_answer_citations(
     answer_text: str,
     candidates: list[Citation],

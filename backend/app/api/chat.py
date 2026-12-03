@@ -11,7 +11,7 @@ from fastapi.responses import StreamingResponse
 import mlflow
 from openai import AsyncOpenAI
 from app.core.config import settings
-from app.core.guardrails import (
+from app.guardrails import (
     is_greeting_input,
     validate_question_input,
     verify_answer_citations,
