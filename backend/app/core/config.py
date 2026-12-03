@@ -37,10 +37,14 @@ class Settings(BaseSettings):
     rate_limit_upload_per_min: int = 20
     max_question_chars: int = 2000
 
-    # Timeouts
+    # Timeouts & generation context budgets
     llm_timeout_seconds: float = 90.0
     embedding_timeout_seconds: float = 30.0
     guard_timeout_seconds: float = 30.0
+    max_history_messages: int = 8
+    max_history_chars: int = 6000
+    max_evidence_chars: int = 4500
+    llm_temperature: float = 0.2
 
     # DeepEval / DeepTeam Guardrails
     deepeval_guards_enabled: bool = True

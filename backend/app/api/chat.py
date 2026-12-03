@@ -25,12 +25,77 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/chat", tags=["chat"])
 
 
+_FOLLOWUP_REF_PATTERN = re.compile(
+    r"\b(it|its|they|their|them|this|that|these|those|above|same|more|else|second|first|previous)\b",
+    re.IGNORECASE,
+)
+
+
 def _extract_text(msg: UIMessageIn) -> str:
     if msg.parts:
         texts = [p.text for p in msg.parts if p.type == "text" and p.text]
         if texts:
             return "\n".join(texts).strip()
     return (msg.content or "").strip()
+
+
+def _build_history_messages(
+    messages: list[UIMessageIn],
+    max_messages: int | None = None,
+    max_chars: int | None = None,
+) -> list[dict[str, str]]:
+    """Keep the newest turns within message-count and character budgets."""
+    msg_limit = max(1, max_messages if max_messages is not None else settings.max_history_messages)
+    char_limit = max(1, max_chars if max_chars is not None else settings.max_history_chars)
+
+    extracted: list[dict[str, str]] = []
+    for m in messages[-msg_limit:]:
+        text = _extract_text(m)
+        if text:
+            extracted.append({"role": m.role, "content": text})
+
+    if not extracted:
+        return []
+
+    kept_reversed: list[dict[str, str]] = []
+    used_chars = 0
+    for item in reversed(extracted):
+        content = item["content"]
+        if not kept_reversed:
+            if len(content) > char_limit:
+                content = content[-char_limit:]
+            kept_reversed.append({"role": item["role"], "content": content})
+            used_chars += len(content)
+            continue
+
+        if used_chars + len(content) > char_limit:
+            break
+        kept_reversed.append(item)
+        used_chars += len(content)
+
+    kept_reversed.reverse()
+    return kept_reversed
+
+
+def _build_retrieval_query(question: str, history_messages: list[dict[str, str]]) -> str:
+    """Include the prior user turn when a follow-up relies on earlier context."""
+    prior_users = [
+        m["content"]
+        for m in history_messages[:-1]
+        if m.get("role") == "user" and m.get("content")
+    ]
+    if not prior_users:
+        return question
+
+    words = question.split()
+    is_short_or_referential = len(words) <= 6 or bool(_FOLLOWUP_REF_PATTERN.search(question))
+    if not is_short_or_referential:
+        return question
+
+    prev_question = prior_users[-1].strip()[:200]
+    if prev_question.lower() == question.lower():
+        return question
+    return f"{prev_question} {question}"
 
 
 def _sse_event(payload: dict) -> str:
@@ -79,11 +144,8 @@ async def chat(body: ChatRequest, request: Request, response: Response):
         text=question,
     )
 
-    history_messages = []
-    for m in body.messages[-8:]:
-        text = _extract_text(m)
-        if text:
-            history_messages.append({"role": m.role, "content": text})
+    history_messages = _build_history_messages(body.messages)
+    retrieval_query = _build_retrieval_query(question, history_messages)
 
     async def event_stream():
         message_id = f"msg_{uuid4().hex}"
@@ -211,6 +273,7 @@ async def chat(body: ChatRequest, request: Request, response: Response):
                         {
                             "session_id": session_id,
                             "question": question,
+                            "retrieval_query": retrieval_query,
                             "document_ids": body.documentIds,
                             "citations": [],
                             "strategy": "none",
@@ -247,27 +310,32 @@ async def chat(body: ChatRequest, request: Request, response: Response):
                 if not sufficient:
                     raw_answer = fallback_answer
                 else:
-                    try:
-                        client = AsyncOpenAI(
+                    shared_client = getattr(request.app.state, "llm_client", None)
+                    temp_client: AsyncOpenAI | None = None
+                    client = shared_client
+                    if client is None:
+                        temp_client = AsyncOpenAI(
                             api_key="docker-model-runner",
                             base_url=settings.dmr_llm_base_url,
                             timeout=settings.llm_timeout_seconds,
                         )
-                        stream = await client.chat.completions.create(
+                        client = temp_client
+                    try:
+                        completion = await client.chat.completions.create(
                             model=settings.llm_model,
                             messages=[
                                 {"role": "system", "content": system_prompt},
                                 *history_messages,
                             ],
-                            stream=True,
+                            temperature=settings.llm_temperature,
                         )
-                        async for chunk in stream:
-                            if await request.is_disconnected():
-                                break
-                            delta = chunk.choices[0].delta.content if chunk.choices else None
-                            if delta:
-                                collected_chunks.append(delta)
-                        raw_answer = "".join(collected_chunks)
+                        raw_answer = (
+                            (completion.choices[0].message.content or "").strip()
+                            if completion.choices
+                            else ""
+                        )
+                        if not raw_answer:
+                            raw_answer = "I could not generate a response. Please try again."
                     except Exception as exc:
                         llm_failed = True
                         error_category = type(exc).__name__
@@ -275,6 +343,9 @@ async def chat(body: ChatRequest, request: Request, response: Response):
                             f"Docker Model Runner request failed for `{settings.llm_model}`. "
                             "Verify Docker Model Runner is active and the model is pulled."
                         )
+                    finally:
+                        if temp_client is not None:
+                            await temp_client.close()
                 llm_ms = int((time.perf_counter() - t_llm_start) * 1000)
 
                 # 4. Run Citation Verification & DeepEval Output Guards BEFORE emitting answer text

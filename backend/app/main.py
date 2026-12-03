@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from openai import AsyncOpenAI
 from app.api.chat import router as chat_router
 from app.api.conversations import router as conversations_router
 from app.api.documents import router as documents_router
@@ -31,16 +32,23 @@ def create_app() -> FastAPI:
         embedder = EmbeddingProvider()
         retriever = HybridRetriever(repo=repo, embedder=embedder)
         rag_graph = create_rag_graph(retriever)
+        llm_client = AsyncOpenAI(
+            api_key="docker-model-runner",
+            base_url=settings.dmr_llm_base_url,
+            timeout=settings.llm_timeout_seconds,
+        )
 
         app.state.repo = repo
         app.state.embedder = embedder
         app.state.retriever = retriever
         app.state.rag_graph = rag_graph
+        app.state.llm_client = llm_client
         app.state.guardrail_service = GuardrailService()
         app.state.rate_limiter = SlidingWindowRateLimiter(window_seconds=60)
         try:
             yield
         finally:
+            await llm_client.close()
             repo.close()
 
     app = FastAPI(

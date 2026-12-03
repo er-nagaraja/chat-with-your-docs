@@ -6,7 +6,8 @@ from app.guardrails import (
     validate_question_input,
     verify_answer_citations,
 )
-from app.core.schemas import ChatRequest, Citation, ConversationSummary
+from app.api.chat import _build_history_messages, _build_retrieval_query
+from app.core.schemas import ChatRequest, Citation, ConversationSummary, UIMessageIn
 from app.core.security import (
     SlidingWindowRateLimiter,
     safe_upload_path,
@@ -19,6 +20,7 @@ from app.prompts.registry import render_assistant_prompt
 from app.repositories.postgres_repo import _build_fts_or_query
 from app.retrieval.embeddings import _build_safe_batches
 from app.retrieval.hybrid import reciprocal_rank_fusion
+from app.workflows.rag_graph import build_assistant_system_prompt
 
 
 def test_sanitize_filename_prevents_traversal():
@@ -199,3 +201,41 @@ def test_conversation_schemas_accept_conversation_id():
         messageCount=2,
     )
     assert summary.messageCount == 2
+
+
+def test_history_budget_keeps_latest_turn_within_limit():
+    msgs = [
+        UIMessageIn(role="user", content="Q1 " + ("a" * 80)),
+        UIMessageIn(role="assistant", content="A1 " + ("b" * 80)),
+        UIMessageIn(role="user", content="Latest question"),
+    ]
+    kept = _build_history_messages(msgs, max_messages=8, max_chars=110)
+    assert [m["role"] for m in kept] == ["assistant", "user"]
+    assert kept[-1]["content"] == "Latest question"
+    assert sum(len(m["content"]) for m in kept) <= 110
+
+
+def test_retrieval_query_contextualizes_followups():
+    history = [
+        {"role": "user", "content": "What backend frameworks are required?"},
+        {"role": "assistant", "content": "FastAPI and PostgreSQL."},
+        {"role": "user", "content": "What about experience years?"},
+    ]
+    assert (
+        _build_retrieval_query("What about experience years?", history)
+        == "What backend frameworks are required? What about experience years?"
+    )
+
+    standalone = "List all certifications mentioned in the resume document today"
+    standalone_history = [*history[:-1], {"role": "user", "content": standalone}]
+    assert _build_retrieval_query(standalone, standalone_history) == standalone
+
+
+def test_assistant_prompt_bounds_evidence_chars():
+    candidates = [
+        Citation(index=1, chunkId="c1", documentId="d1", documentName="a.pdf", pageNumber=1, lineStart=1, lineEnd=5, snippet="x" * 200),
+        Citation(index=2, chunkId="c2", documentId="d1", documentName="a.pdf", pageNumber=1, lineStart=6, lineEnd=10, snippet="y" * 200),
+    ]
+    rendered = build_assistant_system_prompt(candidates, max_evidence_chars=300)
+    assert 'index="1"' in rendered
+    assert 'index="2"' not in rendered

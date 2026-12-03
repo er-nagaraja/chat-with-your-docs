@@ -1,6 +1,7 @@
 import time
 from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
+from app.core.config import settings
 from app.core.schemas import Citation
 from app.prompts.registry import render_assistant_prompt
 from app.retrieval.hybrid import HybridRetriever
@@ -9,6 +10,7 @@ from app.retrieval.hybrid import HybridRetriever
 class RagState(TypedDict):
     session_id: str
     question: str
+    retrieval_query: str
     document_ids: list[str] | None
     citations: list[Citation]
     strategy: str
@@ -18,19 +20,33 @@ class RagState(TypedDict):
     fallback_answer: str
 
 
-def build_assistant_system_prompt(citations: list[Citation]) -> str:
+def build_assistant_system_prompt(
+    citations: list[Citation],
+    max_evidence_chars: int | None = None,
+) -> str:
+    """Format retrieved passages into XML evidence blocks within a character budget."""
+    budget = (
+        settings.max_evidence_chars
+        if max_evidence_chars is None
+        else max(1, max_evidence_chars)
+    )
     evidence_blocks: list[str] = []
+    used_chars = 0
     for c in citations:
         loc = (
             f"Page {c.pageNumber}, Lines {c.lineStart}-{c.lineEnd}"
             if c.pageNumber
             else f"Lines {c.lineStart}-{c.lineEnd}"
         )
-        evidence_blocks.append(
+        block = (
             f'<passage index="{c.index}" document="{c.documentName}" location="{loc}">\n'
             f"{c.snippet}\n"
             "</passage>"
         )
+        if evidence_blocks and used_chars + len(block) > budget:
+            break
+        evidence_blocks.append(block)
+        used_chars += len(block)
 
     evidence = "\n\n".join(evidence_blocks)
     return render_assistant_prompt(evidence)
@@ -54,7 +70,7 @@ def create_rag_graph(retriever: HybridRetriever):
         t0 = time.perf_counter()
         citations, strategy = retriever.retrieve(
             session_id=state["session_id"],
-            query=state["question"],
+            query=state.get("retrieval_query") or state["question"],
             document_ids=state.get("document_ids"),
             top_k=5,
         )
