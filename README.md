@@ -164,3 +164,45 @@ I used Gemini 4 Hydrogen through Antigravity CLI for code generation, implementa
 - **Admin Dashboard:** I would build an admin dashboard to monitor user activity, document processing, AI usage, costs, and user feedback.
 - **Production Deployment:** I would deploy the application on AWS using EKS, Bedrock, and RDS, with CI/CD pipelines, database migrations, and automated testing.
 - **RAG Improvements:** I would introduce reranking to improve retrieval accuracy and optimize response streaming without compromising safety.
+
+---
+
+## Screenshots
+
+### Workspace, Citations & Guardrails
+
+- **Document Summarization & Grounded Abstention (PDF Page/Line Highlighting):**
+
+![Workspace summarization and abstention with citations](Screenshot/Screenshot%20From%202026-12-03%2016-18-48.png)
+
+- **Multi-Document Search & Exact Line Citation (`workflow.storyflow.json`):**
+
+![Cross-document query identifying workflow.storyflow.json](Screenshot/Screenshot%20From%202026-12-03%2016-34-49.png)
+
+- **Multi-Document Q&A Across Selected Files (`Hermes_PoC_Architecture.md`):**
+
+![Multi-document question answering with citations](Screenshot/Screenshot%20From%202026-12-03%2016-36-24.png)
+
+- **Input Safety Guardrail Blocking Code Injection (`rm -rf ./`):**
+
+![Input guardrail blocking code injection](Screenshot/Screenshot%20From%202026-12-03%2016-19-59.png)
+
+### Diagnostics & Evaluation
+
+- **Curated Evaluation Results & MLflow Prompt Registry Status (`/diagnostics`):**
+
+![Diagnostics and curated evaluation results](Screenshot/Screenshot%20From%202026-12-03%2016-39-10.png)
+
+### MLflow Observability & Tracing (`http://localhost:5000`)
+
+- **Experiment Trace List (`chat-with-your-docs`):**
+
+![MLflow experiment trace list](Screenshot/Screenshot%20From%202026-12-03%2016-20-22.png)
+
+- **Blocked `input_guards` Trace Span (`Code Injection`):**
+
+![MLflow input guard block span](Screenshot/Screenshot%20From%202026-12-03%2016-20-53.png)
+
+- **End-to-End `chat_turn` Span Tree (`input_guards` → `LangGraph` → `hybrid_retrieve` → `verify_citations` → `output_guards`):**
+
+![MLflow end-to-end chat turn trace](Screenshot/Screenshot%20From%202026-12-03%2016-36-42.png)
