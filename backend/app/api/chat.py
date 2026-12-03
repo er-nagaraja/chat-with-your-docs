@@ -349,7 +349,7 @@ async def chat(body: ChatRequest, request: Request, response: Response):
                         guardrail_service.check_output,
                         user_input=question,
                         output_text=citation_check.cleaned_text,
-                        citations=used_citations,
+                        citations=citations if used_citations else [],
                         is_conversational=conversational,
                     )
                     all_verdicts.extend(output_verdicts)

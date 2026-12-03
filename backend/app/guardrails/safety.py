@@ -20,7 +20,7 @@ from deepeval.red_team.guardrails.guards import (
 import mlflow
 from openai import AsyncOpenAI, OpenAI
 from app.core.config import settings
-from app.core.schemas import Citation, GuardVerdictSummary
+from app.core.schemas import Citation, GuardVerdictSummary, format_citations_context
 
 try:
     from deepeval.red_team.guardrails.types import GuardType
@@ -595,9 +595,12 @@ class GuardrailService:
                 )
             )
 
-        retrieval_context = [c.snippet for c in citations] if citations else []
-        context_text = "\n\n".join(retrieval_context)
-        run_hallucination = bool(retrieval_context) and not is_conversational
+        context_text = (
+            format_citations_context(citations, max_chars=settings.max_evidence_chars)
+            if citations
+            else ""
+        )
+        run_hallucination = bool(context_text) and not is_conversational
 
         for name, guard_obj in self._build_output_guards(has_citations=run_hallucination):
             guard_input_text = (

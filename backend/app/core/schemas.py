@@ -48,6 +48,34 @@ class Citation(BaseModel):
     snippet: str
     score: float = 0.0
 
+    def to_passage_xml(self) -> str:
+        loc = (
+            f"Page {self.pageNumber}, Lines {self.lineStart}-{self.lineEnd}"
+            if self.pageNumber
+            else f"Lines {self.lineStart}-{self.lineEnd}"
+        )
+        return (
+            f'<passage index="{self.index}" document="{self.documentName}" location="{loc}">\n'
+            f"{self.snippet}\n"
+            "</passage>"
+        )
+
+
+def format_citations_context(
+    citations: list[Citation],
+    max_chars: int | None = None,
+) -> str:
+    """Format citations as XML passage blocks with document/location provenance."""
+    blocks: list[str] = []
+    used_chars = 0
+    for c in citations:
+        block = c.to_passage_xml()
+        if max_chars is not None and blocks and used_chars + len(block) > max_chars:
+            break
+        blocks.append(block)
+        used_chars += len(block)
+    return "\n\n".join(blocks)
+
 
 class GuardVerdictSummary(BaseModel):
     guardName: str

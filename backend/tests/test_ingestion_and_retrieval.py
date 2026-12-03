@@ -8,7 +8,7 @@ from app.guardrails import (
 )
 from app.api.chat import _build_history_messages, _build_retrieval_query
 from app.core.config import Settings
-from app.core.schemas import ChatRequest, Citation, ConversationSummary, UIMessageIn
+from app.core.schemas import ChatRequest, Citation, ConversationSummary, GuardVerdictSummary, UIMessageIn
 from app.core.security import (
     SlidingWindowRateLimiter,
     safe_upload_path,
@@ -247,3 +247,35 @@ def test_settings_guardrails_flag(monkeypatch):
     assert Settings(_env_file=None).guardrails_enabled is False
     monkeypatch.setenv("GUARDRAILS_ENABLED", "true")
     assert Settings(_env_file=None).guardrails_enabled is True
+
+
+def test_hallucination_guard_receives_document_names_and_locations(monkeypatch):
+    svc = GuardrailService()
+    captured: dict[str, str] = {}
+
+    def _fake_run(*, guard_name, guard_obj, stage, user_input, output_text=None):
+        if guard_name == "Hallucination":
+            captured["user_input"] = user_input
+        return GuardVerdictSummary(guardName=guard_name, stage=stage, passed=True, safetyLevel="safe")
+
+    monkeypatch.setattr(svc, "_run_guard_instance", _fake_run)
+    citations = [
+        Citation(
+            index=1,
+            chunkId="c1",
+            documentId="d1",
+            documentName="workflow.storyflow.json",
+            pageNumber=None,
+            lineStart=127,
+            lineEnd=134,
+            snippet='"ollama_url": "http://localhost:11434"',
+        )
+    ]
+    passed, _ = svc.check_output(
+        user_input="which document have reference about ollama?",
+        output_text="The document workflow.storyflow.json references ollama_url [1].",
+        citations=citations,
+    )
+    assert passed is True
+    assert 'document="workflow.storyflow.json"' in captured["user_input"]
+    assert 'location="Lines 127-134"' in captured["user_input"]

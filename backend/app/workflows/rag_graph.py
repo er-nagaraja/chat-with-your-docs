@@ -2,7 +2,7 @@ import time
 from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 from app.core.config import settings
-from app.core.schemas import Citation
+from app.core.schemas import Citation, format_citations_context
 from app.prompts.registry import render_assistant_prompt
 from app.retrieval.hybrid import HybridRetriever
 
@@ -30,25 +30,7 @@ def build_assistant_system_prompt(
         if max_evidence_chars is None
         else max(1, max_evidence_chars)
     )
-    evidence_blocks: list[str] = []
-    used_chars = 0
-    for c in citations:
-        loc = (
-            f"Page {c.pageNumber}, Lines {c.lineStart}-{c.lineEnd}"
-            if c.pageNumber
-            else f"Lines {c.lineStart}-{c.lineEnd}"
-        )
-        block = (
-            f'<passage index="{c.index}" document="{c.documentName}" location="{loc}">\n'
-            f"{c.snippet}\n"
-            "</passage>"
-        )
-        if evidence_blocks and used_chars + len(block) > budget:
-            break
-        evidence_blocks.append(block)
-        used_chars += len(block)
-
-    evidence = "\n\n".join(evidence_blocks)
+    evidence = format_citations_context(citations, max_chars=budget)
     return render_assistant_prompt(evidence)
 
 
