@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chat-docs-backend
+  namespace: chat-with-your-docs
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: chat-docs-backend
+  template:
+    metadata:
+      labels:
+        app: chat-docs-backend
+    spec:
+      containers:
+        - name: backend
+          image: chat-docs-backend:latest
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: chat-docs-config
+            - secretRef:
+                name: chat-docs-secrets
+          env:
+            - name: DATA_DIR
+              value: "/app/data"
+          volumeMounts:
+            - name: backend-data
+              mountPath: /app/data
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 20
+            periodSeconds: 30
+      volumes:
+        - name: backend-data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: chat-docs-backend
+  namespace: chat-with-your-docs
+spec:
+  selector:
+    app: chat-docs-backend
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000

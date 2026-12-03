@@ -2,13 +2,15 @@ from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-def _normalize_dmr_url(raw: str) -> str:
+def _normalize_model_url(raw: str) -> str:
     url = raw.strip().rstrip("/")
     if not url:
         return "http://model-runner.docker.internal/engines/v1"
-    if not url.endswith("/v1") and "/engines" not in url:
-        url = f"{url}/engines/v1"
-    return url
+    if url.endswith("/v1"):
+        return url
+    if ("model-runner" in url or ":12434" in url) and "/engines" not in url:
+        return f"{url}/engines/v1"
+    return f"{url}/v1"
 
 
 class Settings(BaseSettings):
@@ -17,9 +19,10 @@ class Settings(BaseSettings):
     # Unified PostgreSQL + pgvector database
     database_url: str = "postgresql://chatdocs:chatdocs@postgres:5432/chatdocs"
 
-    # Docker Model Runner (injected by Compose `models:` or configured via .env)
+    # Model endpoint (Docker Model Runner locally, or Amazon Bedrock / OpenAI-compatible)
     llm_url: str = "http://model-runner.docker.internal/engines/v1"
     llm_model: str = "ai/gemma4:e2b"
+    bedrock_api_key: str = ""
 
     embedding_url: str = "http://model-runner.docker.internal/engines/v1"
     embedding_model: str = "ai/embeddinggemma-2:740m"
@@ -66,12 +69,16 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000"
 
     @property
-    def dmr_llm_base_url(self) -> str:
-        return _normalize_dmr_url(self.llm_url)
+    def llm_api_key(self) -> str:
+        return self.bedrock_api_key.strip() or "docker-model-runner"
 
     @property
-    def dmr_embedding_base_url(self) -> str:
-        return _normalize_dmr_url(self.embedding_url)
+    def llm_base_url(self) -> str:
+        return _normalize_model_url(self.llm_url)
+
+    @property
+    def embedding_base_url(self) -> str:
+        return _normalize_model_url(self.embedding_url)
 
     @property
     def uploads_dir(self) -> Path:

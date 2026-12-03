@@ -19,6 +19,11 @@ def main() -> None:
     pg_pass = os.getenv("POSTGRES_PASSWORD", "chatdocs")
     admin_db = os.getenv("POSTGRES_DB", "chatdocs")
     mlflow_db = os.getenv("MLFLOW_DB", "mlflow")
+    artifact_root = os.getenv("MLFLOW_ARTIFACT_ROOT", "/mlflow/artifacts")
+    allowed_hosts = os.getenv(
+        "MLFLOW_ALLOWED_HOSTS",
+        "localhost:*,127.0.0.1:*,mlflow:*,chat-docs-mlflow:*",
+    )
 
     admin_dsn = f"postgresql://{pg_user}:{pg_pass}@{pg_host}:{pg_port}/{admin_db}"
     ensure_mlflow_database(admin_dsn, mlflow_db)
@@ -36,9 +41,9 @@ def main() -> None:
             "--backend-store-uri",
             backend_uri,
             "--default-artifact-root",
-            "/mlflow/artifacts",
+            artifact_root,
             "--allowed-hosts",
-            "localhost:*,127.0.0.1:*,mlflow:*",
+            allowed_hosts,
         ],
     )
 

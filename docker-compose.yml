@@ -71,6 +71,7 @@ services:
       - RATE_LIMIT_UPLOAD_PER_MIN=${RATE_LIMIT_UPLOAD_PER_MIN:-20}
       - COOKIE_SECURE=${COOKIE_SECURE:-false}
       - DEEPEVAL_TELEMETRY_OPT_OUT=YES
+      - BEDROCK_API_KEY=${BEDROCK_API_KEY:-}
       - GUARDRAILS_ENABLED=${GUARDRAILS_ENABLED:-true}
       - TOPICAL_GUARD_ENABLED=${TOPICAL_GUARD_ENABLED:-false}
       - ALLOWED_TOPICS=${ALLOWED_TOPICS:-greetings,uploaded documents,document question answering,document summarization,job descriptions,resumes,roles,skills,requirements,contracts,policies,reports,technical docs,citations}
@@ -113,10 +114,10 @@ services:
 
 models:
   llm:
-    model: ${DMR_LLM_MODEL:-ai/gemma4:e2b}
+    model: ${LLM_MODEL:-ai/gemma4:e2b}
     context_size: 8192
   embedder:
-    model: ${DMR_EMBEDDING_MODEL:-ai/embeddinggemma-2:740m}
+    model: ${EMBEDDING_MODEL:-ai/embeddinggemma-2:740m}
 
 volumes:
   postgres_data:

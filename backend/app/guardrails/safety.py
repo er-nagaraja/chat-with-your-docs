@@ -91,13 +91,13 @@ class GuardModel(DeepEvalBaseLLM):
     def __init__(self) -> None:
         self._model_name = settings.llm_model
         self._sync_client = OpenAI(
-            api_key="docker-model-runner",
-            base_url=settings.dmr_llm_base_url,
+            api_key=settings.llm_api_key,
+            base_url=settings.llm_base_url,
             timeout=settings.guard_timeout_seconds,
         )
         self._async_client = AsyncOpenAI(
-            api_key="docker-model-runner",
-            base_url=settings.dmr_llm_base_url,
+            api_key=settings.llm_api_key,
+            base_url=settings.llm_base_url,
             timeout=settings.guard_timeout_seconds,
         )
 

@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: chat-docs-config
+  namespace: chat-with-your-docs
+data:
+  # Amazon Bedrock OpenAI-compatible endpoint + model/embedding names
+  LLM_URL: "https://bedrock-mantle.us-east-1.api.aws/v1"
+  LLM_MODEL: "anthropic.claude-3-5-haiku-20241022-v1:0"
+  EMBEDDING_URL: "https://bedrock-mantle.us-east-1.api.aws/v1"
+  EMBEDDING_MODEL: "amazon.titan-embed-text-v2:0"
+  EMBEDDING_DIM: "1024"
+
+  # PostgreSQL + MLflow inside Kubernetes
+  POSTGRES_HOST: "chat-docs-postgres"
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: "chatdocs"
+  MLFLOW_DB: "mlflow"
+  MLFLOW_TRACKING_URI: "http://chat-docs-mlflow:5000"
+  MLFLOW_EXPERIMENT_NAME: "chat-with-your-docs"
+  MLFLOW_PUBLIC_URL: "http://localhost:5000"
+
+  # App settings
+  CORS_ORIGINS: "https://docs.example.com"
+  COOKIE_SECURE: "true"
+  GUARDRAILS_ENABLED: "true"
+  TOPICAL_GUARD_ENABLED: "false"
+  DEEPEVAL_TELEMETRY_OPT_OUT: "YES"
+  BACKEND_URL: "http://chat-docs-backend:8000"

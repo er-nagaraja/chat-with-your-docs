@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: chat-docs-postgres
+  namespace: chat-with-your-docs
+spec:
+  serviceName: chat-docs-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: chat-docs-postgres
+  template:
+    metadata:
+      labels:
+        app: chat-docs-postgres
+    spec:
+      containers:
+        - name: postgres
+          image: pgvector/pgvector:pg17
+          ports:
+            - containerPort: 5432
+          envFrom:
+            - configMapRef:
+                name: chat-docs-config
+            - secretRef:
+                name: chat-docs-secrets
+          volumeMounts:
+            - name: pgdata
+              mountPath: /var/lib/postgresql/data
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+  volumeClaimTemplates:
+    - metadata:
+        name: pgdata
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 20Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: chat-docs-postgres
+  namespace: chat-with-your-docs
+spec:
+  selector:
+    app: chat-docs-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432

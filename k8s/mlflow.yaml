@@ -1,0 +1,50 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chat-docs-mlflow
+  namespace: chat-with-your-docs
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: chat-docs-mlflow
+  template:
+    metadata:
+      labels:
+        app: chat-docs-mlflow
+    spec:
+      containers:
+        - name: mlflow
+          image: chat-docs-mlflow:latest
+          ports:
+            - containerPort: 5000
+          envFrom:
+            - configMapRef:
+                name: chat-docs-config
+            - secretRef:
+                name: chat-docs-secrets
+          volumeMounts:
+            - name: mlflow-artifacts
+              mountPath: /mlflow/artifacts
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 15
+            periodSeconds: 15
+      volumes:
+        - name: mlflow-artifacts
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: chat-docs-mlflow
+  namespace: chat-with-your-docs
+spec:
+  selector:
+    app: chat-docs-mlflow
+  ports:
+    - name: http
+      port: 5000
+      targetPort: 5000

@@ -304,8 +304,8 @@ async def chat(body: ChatRequest, request: Request, response: Response):
                     client = shared_client
                     if client is None:
                         temp_client = AsyncOpenAI(
-                            api_key="docker-model-runner",
-                            base_url=settings.dmr_llm_base_url,
+                            api_key=settings.llm_api_key,
+                            base_url=settings.llm_base_url,
                             timeout=settings.llm_timeout_seconds,
                         )
                         client = temp_client

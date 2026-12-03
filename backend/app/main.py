@@ -33,8 +33,8 @@ def create_app() -> FastAPI:
         retriever = HybridRetriever(repo=repo, embedder=embedder)
         rag_graph = create_rag_graph(retriever)
         llm_client = AsyncOpenAI(
-            api_key="docker-model-runner",
-            base_url=settings.dmr_llm_base_url,
+            api_key=settings.llm_api_key,
+            base_url=settings.llm_base_url,
             timeout=settings.llm_timeout_seconds,
         )
 

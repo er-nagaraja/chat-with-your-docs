@@ -42,8 +42,8 @@ def run_prompt_optimization() -> None:
     version = ensure_default_prompt_registered() or "1"
 
     # Point MLflow's reflection model at Docker Model Runner
-    os.environ.setdefault("OPENAI_API_BASE", settings.dmr_llm_base_url)
-    os.environ.setdefault("OPENAI_API_KEY", "docker-model-runner")
+    os.environ.setdefault("OPENAI_API_BASE", settings.llm_base_url)
+    os.environ.setdefault("OPENAI_API_KEY", settings.llm_api_key)
 
     dataset = json.loads(DATASET_PATH.read_text(encoding="utf-8"))
     docs = dataset.get("documents", [])
@@ -65,8 +65,8 @@ def run_prompt_optimization() -> None:
     ]
 
     client = OpenAI(
-        api_key="docker-model-runner",
-        base_url=settings.dmr_llm_base_url,
+        api_key=settings.llm_api_key,
+        base_url=settings.llm_base_url,
         timeout=settings.llm_timeout_seconds,
     )
     prompt_uri = f"prompts:/{settings.mlflow_prompt_name}/{version}"

@@ -34,8 +34,8 @@ class EmbeddingProvider:
 
     def __init__(self) -> None:
         self._client = OpenAI(
-            api_key="docker-model-runner",
-            base_url=settings.dmr_embedding_base_url,
+            api_key=settings.llm_api_key,
+            base_url=settings.embedding_base_url,
             timeout=settings.embedding_timeout_seconds,
         )
 
@@ -64,8 +64,8 @@ class EmbeddingProvider:
             return all_vectors
         except Exception as exc:
             logger.warning(
-                "Docker Model Runner embedding call failed (%s, model=%s): %s",
-                settings.dmr_embedding_base_url,
+                "Embedding call failed (%s, model=%s): %s",
+                settings.embedding_base_url,
                 settings.embedding_model,
                 exc,
             )
