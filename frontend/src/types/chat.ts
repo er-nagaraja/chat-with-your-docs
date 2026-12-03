@@ -58,29 +58,6 @@ export interface DiagnosticsInfo {
   guardVerdicts?: GuardVerdictSummary[];
 }
 
-export interface TraceSummaryItem {
-  correlationId: string;
-  endpoint: string;
-  createdAt: string;
-  strategy: string;
-  chunkCount: number;
-  modelId: string;
-  retrievalMs: number;
-  llmMs: number;
-  verifyMs: number;
-  totalMs: number;
-  verificationPassed: boolean;
-  errorCategory?: string | null;
-}
-
-export interface ObservabilitySummary {
-  totalRequests: number;
-  verificationPassRate: number;
-  latencyP50Ms: number;
-  latencyP95Ms: number;
-  recentTraces: TraceSummaryItem[];
-}
-
 export interface EvaluationRunDetail {
   id: string;
   category: string;

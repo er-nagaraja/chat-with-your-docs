@@ -70,29 +70,6 @@ class DiagnosticsInfo(BaseModel):
     guardVerdicts: list[GuardVerdictSummary] = Field(default_factory=list)
 
 
-class TraceSummaryItem(BaseModel):
-    correlationId: str
-    endpoint: str
-    createdAt: str
-    strategy: str
-    chunkCount: int
-    modelId: str
-    retrievalMs: int
-    llmMs: int
-    verifyMs: int
-    totalMs: int
-    verificationPassed: bool
-    errorCategory: str | None = None
-
-
-class ObservabilitySummaryResponse(BaseModel):
-    totalRequests: int
-    verificationPassRate: float
-    latencyP50Ms: int
-    latencyP95Ms: int
-    recentTraces: list[TraceSummaryItem]
-
-
 class EvaluationRunSummary(BaseModel):
     id: str
     datasetVersion: str

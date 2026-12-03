@@ -5,7 +5,6 @@ from app.api.chat import router as chat_router
 from app.api.conversations import router as conversations_router
 from app.api.documents import router as documents_router
 from app.api.evaluations import router as evaluations_router
-from app.api.observability import router as observability_router
 from app.core.config import settings
 from app.guardrails import GuardrailService
 from app.core.security import SlidingWindowRateLimiter
@@ -69,7 +68,6 @@ def create_app() -> FastAPI:
     app.include_router(documents_router)
     app.include_router(conversations_router)
     app.include_router(chat_router)
-    app.include_router(observability_router)
     app.include_router(evaluations_router)
 
     # Import session router cleanly

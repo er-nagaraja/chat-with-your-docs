@@ -11,23 +11,19 @@ import {
   Loader2,
   Play,
   RefreshCw,
-  ShieldAlert,
-  ShieldCheck,
 } from 'lucide-react';
-import type {
-  EvaluationRunSummary,
-  ObservabilitySummary,
-} from '@/types/chat';
+import type { EvaluationRunSummary } from '@/types/chat';
 
 function formatPercent(ratio: number): string {
   return `${Math.round(ratio * 100)}%`;
 }
 
 export default function DiagnosticsPage() {
-  const [summary, setSummary] = useState<ObservabilitySummary | null>(null);
   const [runs, setRuns] = useState<EvaluationRunSummary[]>([]);
   const [mlflowUiUrl, setMlflowUiUrl] = useState<string>('http://localhost:5000');
   const [mlflowEnabled, setMlflowEnabled] = useState<boolean>(false);
+  const [promptRef, setPromptRef] = useState<string | null>(null);
+  const [modelLabel, setModelLabel] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [runningEval, setRunningEval] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,28 +33,24 @@ export default function DiagnosticsPage() {
     setError(null);
     try {
       await fetch('/api/session', { method: 'POST' });
-      const [healthRes, obsRes, evalRes] = await Promise.all([
+      const [healthRes, evalRes] = await Promise.all([
         fetch('/api/health'),
-        fetch('/api/observability/summary'),
         fetch('/api/evaluations'),
       ]);
 
       if (healthRes.ok) {
         const healthData = (await healthRes.json()) as {
-          mlflow?: { enabled?: boolean; uiUrl?: string } | null;
+          mlflow?: { enabled?: boolean; uiUrl?: string; prompt?: string } | null;
+          llm?: { modelLabel?: string } | null;
         };
         if (healthData.mlflow?.uiUrl) {
           setMlflowUiUrl(healthData.mlflow.uiUrl);
         }
         setMlflowEnabled(Boolean(healthData.mlflow?.enabled));
-      }
-
-      if (!obsRes.ok) {
-        const err = (await obsRes.json().catch(() => ({}))) as { error?: string };
-        setError(err.error || 'Failed to load observability summary.');
+        setPromptRef(healthData.mlflow?.prompt ?? null);
+        setModelLabel(healthData.llm?.modelLabel ?? null);
       } else {
-        const obsData = (await obsRes.json()) as ObservabilitySummary;
-        setSummary(obsData);
+        setError('Unable to check backend health.');
       }
 
       if (evalRes.ok) {
@@ -171,36 +163,34 @@ export default function DiagnosticsPage() {
           </div>
         )}
 
-        {/* Observability Summary Cards */}
-        <section>
-          <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Session Observability Metrics
-          </h2>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <p className="text-xs text-slate-500">Traced Requests</p>
-              <p className="mt-1 text-2xl font-bold text-slate-900">
-                {summary ? summary.totalRequests : '—'}
+        {/* MLflow Tracing Status */}
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900">
+                MLflow Tracing &amp; Prompt Registry
+              </h2>
+              <p className="mt-1 text-xs text-slate-500">
+                Request spans, latencies, guardrail checks, and prompt versions are tracked in MLflow.
+                {modelLabel ? ` Active LLM: ${modelLabel}.` : ''}
+                {promptRef ? ` Active prompt: ${promptRef}.` : ''}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <p className="text-xs text-slate-500">Verification Pass Rate</p>
-              <p className="mt-1 text-2xl font-bold text-emerald-700">
-                {summary ? formatPercent(summary.verificationPassRate) : '—'}
-              </p>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <p className="text-xs text-slate-500">Latency p50</p>
-              <p className="mt-1 text-2xl font-bold text-slate-900">
-                {summary ? `${summary.latencyP50Ms} ms` : '—'}
-              </p>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <p className="text-xs text-slate-500">Latency p95</p>
-              <p className="mt-1 text-2xl font-bold text-slate-900">
-                {summary ? `${summary.latencyP95Ms} ms` : '—'}
-              </p>
-            </div>
+            {mlflowEnabled ? (
+              <a
+                href={mlflowUiUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                Open MLflow UI
+              </a>
+            ) : (
+              <span className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-500">
+                MLflow Offline
+              </span>
+            )}
           </div>
         </section>
 
@@ -301,75 +291,6 @@ export default function DiagnosticsPage() {
                   </tbody>
                 </table>
               </div>
-            </div>
-          )}
-        </section>
-
-        {/* Recent Request Traces */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="mb-3 text-sm font-semibold text-slate-900">
-            Recent Request Traces (Redacted)
-          </h2>
-
-          {!summary || summary.recentTraces.length === 0 ? (
-            <p className="text-xs text-slate-500">
-              No traces recorded in this session yet. Upload a document or ask a question in the workspace.
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200 text-slate-500">
-                    <th className="py-2 pr-3 font-medium">Correlation ID</th>
-                    <th className="py-2 pr-3 font-medium">Endpoint</th>
-                    <th className="py-2 pr-3 font-medium">Strategy</th>
-                    <th className="py-2 pr-3 font-medium">Chunks</th>
-                    <th className="py-2 pr-3 font-medium">Retr / LLM / Verify</th>
-                    <th className="py-2 pr-3 font-medium">Total</th>
-                    <th className="py-2 font-medium">Guardrail</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {summary.recentTraces.map((trace) => (
-                    <tr
-                      key={`${trace.correlationId}-${trace.createdAt}`}
-                      className="border-b border-slate-100 last:border-0"
-                    >
-                      <td className="py-2 pr-3 font-mono text-[11px] text-slate-600">
-                        {trace.correlationId.slice(0, 8)}
-                      </td>
-                      <td className="py-2 pr-3 font-medium text-slate-800">
-                        {trace.endpoint}
-                      </td>
-                      <td className="py-2 pr-3 text-slate-600">{trace.strategy}</td>
-                      <td className="py-2 pr-3 text-slate-600">{trace.chunkCount}</td>
-                      <td className="py-2 pr-3 text-slate-600">
-                        {trace.retrievalMs} / {trace.llmMs} / {trace.verifyMs} ms
-                      </td>
-                      <td className="py-2 pr-3 font-medium text-slate-800">
-                        {trace.totalMs} ms
-                      </td>
-                      <td className="py-2">
-                        {trace.errorCategory ? (
-                          <span className="inline-flex items-center gap-1 rounded bg-red-50 px-1.5 py-0.5 text-[11px] font-medium text-red-700">
-                            {trace.errorCategory}
-                          </span>
-                        ) : trace.verificationPassed ? (
-                          <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700">
-                            <ShieldCheck className="h-3 w-3" />
-                            Verified
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">
-                            <ShieldAlert className="h-3 w-3" />
-                            Flagged
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
             </div>
           )}
         </section>

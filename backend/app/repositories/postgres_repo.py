@@ -16,7 +16,6 @@ from app.core.schemas import (
     DocumentContent,
     DocumentSummary,
     EvaluationRunSummary,
-    TraceSummaryItem,
 )
 
 logger = logging.getLogger(__name__)
@@ -115,26 +114,6 @@ class PostgresRepository:
 
                 CREATE INDEX IF NOT EXISTS idx_chunks_tsv_gin
                     ON document_chunks USING GIN (tsv);
-
-                CREATE TABLE IF NOT EXISTS request_traces (
-                    id TEXT PRIMARY KEY,
-                    correlation_id TEXT NOT NULL,
-                    session_id TEXT REFERENCES sessions(id) ON DELETE SET NULL,
-                    endpoint TEXT NOT NULL,
-                    created_at TIMESTAMPTZ NOT NULL,
-                    retrieval_strategy TEXT NOT NULL,
-                    chunk_count INTEGER NOT NULL DEFAULT 0,
-                    model_id TEXT NOT NULL,
-                    retrieval_ms INTEGER NOT NULL DEFAULT 0,
-                    llm_ms INTEGER NOT NULL DEFAULT 0,
-                    verify_ms INTEGER NOT NULL DEFAULT 0,
-                    total_ms INTEGER NOT NULL DEFAULT 0,
-                    verification_passed BOOLEAN NOT NULL DEFAULT TRUE,
-                    error_category TEXT
-                );
-
-                CREATE INDEX IF NOT EXISTS idx_traces_session_created
-                    ON request_traces(session_id, created_at DESC);
 
                 CREATE TABLE IF NOT EXISTS evaluation_runs (
                     id TEXT PRIMARY KEY,
@@ -558,108 +537,8 @@ class PostgresRepository:
         return [r[0] for r in rows]
 
     # ------------------------------------------------------------------
-    # Observability Traces & Evaluations
+    # Evaluations
     # ------------------------------------------------------------------
-    def record_trace(
-        self,
-        *,
-        correlation_id: str,
-        session_id: str | None,
-        endpoint: str,
-        retrieval_strategy: str,
-        chunk_count: int,
-        model_id: str,
-        retrieval_ms: int,
-        llm_ms: int,
-        verify_ms: int,
-        total_ms: int,
-        verification_passed: bool,
-        error_category: str | None = None,
-    ) -> None:
-        now = datetime.now(timezone.utc)
-        with self.pool.connection() as conn:
-            conn.execute(
-                """
-                INSERT INTO request_traces (
-                    id, correlation_id, session_id, endpoint, created_at,
-                    retrieval_strategy, chunk_count, model_id,
-                    retrieval_ms, llm_ms, verify_ms, total_ms,
-                    verification_passed, error_category
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                """,
-                (
-                    str(uuid4()),
-                    correlation_id,
-                    session_id,
-                    endpoint,
-                    now,
-                    retrieval_strategy,
-                    chunk_count,
-                    model_id,
-                    retrieval_ms,
-                    llm_ms,
-                    verify_ms,
-                    total_ms,
-                    verification_passed,
-                    error_category,
-                ),
-            )
-
-    def get_observability_summary(
-        self,
-        session_id: str,
-        limit: int = 30,
-    ) -> tuple[int, float, int, int, list[TraceSummaryItem]]:
-        with self.pool.connection() as conn:
-            agg = conn.execute(
-                """
-                SELECT
-                    COUNT(*)::int,
-                    COALESCE(AVG(CASE WHEN verification_passed THEN 1.0 ELSE 0.0 END), 1.0),
-                    COALESCE(percentile_cont(0.5) WITHIN GROUP (ORDER BY total_ms), 0)::int,
-                    COALESCE(percentile_cont(0.95) WITHIN GROUP (ORDER BY total_ms), 0)::int
-                FROM request_traces
-                WHERE session_id = %s
-                """,
-                (session_id,),
-            ).fetchone()
-
-            rows = conn.execute(
-                """
-                SELECT correlation_id, endpoint, created_at, retrieval_strategy,
-                       chunk_count, model_id, retrieval_ms, llm_ms, verify_ms,
-                       total_ms, verification_passed, error_category
-                FROM request_traces
-                WHERE session_id = %s
-                ORDER BY created_at DESC
-                LIMIT %s
-                """,
-                (session_id, limit),
-            ).fetchall()
-
-        traces = [
-            TraceSummaryItem(
-                correlationId=r[0],
-                endpoint=r[1],
-                createdAt=r[2].isoformat(),
-                strategy=r[3],
-                chunkCount=r[4],
-                modelId=r[5],
-                retrievalMs=r[6],
-                llmMs=r[7],
-                verifyMs=r[8],
-                totalMs=r[9],
-                verificationPassed=bool(r[10]),
-                errorCategory=r[11],
-            )
-            for r in rows
-        ]
-        total = int(agg[0]) if agg else 0
-        pass_rate = round(float(agg[1]), 4) if agg else 1.0
-        p50 = int(agg[2]) if agg else 0
-        p95 = int(agg[3]) if agg else 0
-        return total, pass_rate, p50, p95, traces
-
     def save_evaluation_run(self, run: EvaluationRunSummary) -> None:
         with self.pool.connection() as conn:
             conn.execute(

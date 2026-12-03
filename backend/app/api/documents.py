@@ -97,19 +97,6 @@ async def upload_documents(
         uploaded_summaries.append(summary.model_dump())
 
     total_ms = int((time.perf_counter() - t_start) * 1000)
-    repo.record_trace(
-        correlation_id=correlation_id,
-        session_id=session_id,
-        endpoint="/api/documents",
-        retrieval_strategy="ingestion",
-        chunk_count=sum(d["chunkCount"] for d in uploaded_summaries),
-        model_id=settings.embedding_model,
-        retrieval_ms=0,
-        llm_ms=0,
-        verify_ms=0,
-        total_ms=total_ms,
-        verification_passed=True,
-    )
     log_event(
         logger,
         "documents_uploaded",

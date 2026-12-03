@@ -383,20 +383,6 @@ async def chat(body: ChatRequest, request: Request, response: Response):
                 mode=mode_payload,
             )
 
-        repo.record_trace(
-            correlation_id=correlation_id,
-            session_id=session_id,
-            endpoint="/api/chat",
-            retrieval_strategy=strategy,
-            chunk_count=len(used_citations),
-            model_id=settings.llm_model,
-            retrieval_ms=retrieval_ms,
-            llm_ms=llm_ms,
-            verify_ms=verify_ms,
-            total_ms=total_ms,
-            verification_passed=verification_passed,
-            error_category=error_category,
-        )
         log_event(
             logger,
             "chat_completed",
