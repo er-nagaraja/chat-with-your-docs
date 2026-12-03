@@ -46,8 +46,8 @@ class Settings(BaseSettings):
     max_evidence_chars: int = 4500
     llm_temperature: float = 0.2
 
-    # DeepEval / DeepTeam Guardrails
-    deepeval_guards_enabled: bool = True
+    # Guardrails
+    guardrails_enabled: bool = True
     topical_guard_enabled: bool = False
     allowed_topics: str = (
         "greetings,uploaded documents,document question answering,document summarization,"

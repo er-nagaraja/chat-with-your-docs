@@ -65,13 +65,13 @@ services:
       - MLFLOW_PUBLIC_URL=${MLFLOW_PUBLIC_URL:-http://localhost:5000}
       - DATA_DIR=/app/data
       - MAX_UPLOAD_MB=${MAX_UPLOAD_MB:-25}
-      - CORS_ORIGINS=http://localhost:3000
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3000}
       - SESSION_TTL_HOURS=${SESSION_TTL_HOURS:-24}
       - RATE_LIMIT_CHAT_PER_MIN=${RATE_LIMIT_CHAT_PER_MIN:-30}
       - RATE_LIMIT_UPLOAD_PER_MIN=${RATE_LIMIT_UPLOAD_PER_MIN:-20}
       - COOKIE_SECURE=${COOKIE_SECURE:-false}
       - DEEPEVAL_TELEMETRY_OPT_OUT=YES
-      - DEEPEVAL_GUARDS_ENABLED=${DEEPEVAL_GUARDS_ENABLED:-true}
+      - GUARDRAILS_ENABLED=${GUARDRAILS_ENABLED:-true}
       - TOPICAL_GUARD_ENABLED=${TOPICAL_GUARD_ENABLED:-false}
       - ALLOWED_TOPICS=${ALLOWED_TOPICS:-greetings,uploaded documents,document question answering,document summarization,job descriptions,resumes,roles,skills,requirements,contracts,policies,reports,technical docs,citations}
     extra_hosts:
@@ -113,7 +113,7 @@ services:
 
 models:
   llm:
-    model: ${DMR_LLM_MODEL:-ai/gemma3}
+    model: ${DMR_LLM_MODEL:-ai/gemma4:e2b}
     context_size: 8192
   embedder:
     model: ${DMR_EMBEDDING_MODEL:-ai/embeddinggemma-2:740m}

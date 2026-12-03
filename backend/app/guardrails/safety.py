@@ -449,7 +449,7 @@ class GuardrailService:
         document_names: list[str] | None = None,
     ) -> tuple[bool, list[GuardVerdictSummary]]:
         """Run fast deterministic + essential DeepEval input guards."""
-        if not settings.deepeval_guards_enabled:
+        if not settings.guardrails_enabled:
             return True, []
 
         verdicts: list[GuardVerdictSummary] = []
@@ -567,7 +567,7 @@ class GuardrailService:
         is_conversational: bool = False,
     ) -> tuple[bool, list[GuardVerdictSummary]]:
         """Run fast deterministic PII check + essential DeepEval output guards (Toxicity, Illegal Activity, Hallucination)."""
-        if not settings.deepeval_guards_enabled or not output_text.strip():
+        if not settings.guardrails_enabled or not output_text.strip():
             return True, []
 
         verdicts: list[GuardVerdictSummary] = []

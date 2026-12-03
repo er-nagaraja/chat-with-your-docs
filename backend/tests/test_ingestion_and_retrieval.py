@@ -7,6 +7,7 @@ from app.guardrails import (
     verify_answer_citations,
 )
 from app.api.chat import _build_history_messages, _build_retrieval_query
+from app.core.config import Settings
 from app.core.schemas import ChatRequest, Citation, ConversationSummary, UIMessageIn
 from app.core.security import (
     SlidingWindowRateLimiter,
@@ -239,3 +240,10 @@ def test_assistant_prompt_bounds_evidence_chars():
     rendered = build_assistant_system_prompt(candidates, max_evidence_chars=300)
     assert 'index="1"' in rendered
     assert 'index="2"' not in rendered
+
+
+def test_settings_guardrails_flag(monkeypatch):
+    monkeypatch.setenv("GUARDRAILS_ENABLED", "false")
+    assert Settings(_env_file=None).guardrails_enabled is False
+    monkeypatch.setenv("GUARDRAILS_ENABLED", "true")
+    assert Settings(_env_file=None).guardrails_enabled is True

@@ -2,7 +2,6 @@ import asyncio
 from contextlib import nullcontext
 import json
 import logging
-import os
 import re
 import time
 from uuid import uuid4
@@ -260,15 +259,6 @@ async def chat(body: ChatRequest, request: Request, response: Response):
                     )
                     fallback_answer = ""
                 else:
-                    graph_callbacks = []
-                    if os.getenv("CONFIDENT_API_KEY"):
-                        try:
-                            from deepeval.integrations.langchain import CallbackHandler
-
-                            graph_callbacks.append(CallbackHandler())
-                        except Exception:
-                            pass
-
                     graph_result = await rag_graph.ainvoke(
                         {
                             "session_id": session_id,
@@ -282,7 +272,6 @@ async def chat(body: ChatRequest, request: Request, response: Response):
                             "system_prompt": "",
                             "fallback_answer": "",
                         },
-                        config={"callbacks": graph_callbacks} if graph_callbacks else None,
                     )
 
                     citations = graph_result["citations"]
