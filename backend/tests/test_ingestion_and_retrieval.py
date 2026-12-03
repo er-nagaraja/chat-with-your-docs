@@ -16,7 +16,7 @@ from app.ingestion.chunker import create_line_chunks
 from app.ingestion.parser import parse_file_bytes, sanitize_filename
 from app.observability.logging import sanitize_log_fields
 from app.prompts.registry import render_assistant_prompt
-from app.retrieval.bm25 import bm25_search
+from app.repositories.postgres_repo import _build_fts_or_query
 from app.retrieval.embeddings import _build_safe_batches
 from app.retrieval.hybrid import reciprocal_rank_fusion
 
@@ -102,11 +102,10 @@ def test_rrf_prefers_chunks_present_in_both_lists():
     assert set(ranked_ids[:2]) == {"c1", "c2"}
 
 
-def test_bm25_search_matches_relevant_chunk():
-    p1 = parse_file_bytes("d1", "alpha.txt", b"Python FastAPI service endpoints", 1024 * 1024)
-    p2 = parse_file_bytes("d2", "beta.txt", b"Quarterly financial revenue report", 1024 * 1024)
-    hits = bm25_search("FastAPI endpoints", [*p1.chunks, *p2.chunks], top_k=2)
-    assert hits[0].startswith("d1-")
+def test_fts_or_query_strips_operators_and_dedupes():
+    assert _build_fts_or_query("FastAPI & endpoints: FastAPI!") == "FastAPI | endpoints"
+    assert _build_fts_or_query("What are a user's skills?") == "What | are | user | skills"
+    assert _build_fts_or_query("???") == ""
 
 
 def test_prompt_registry_fallback_renders_evidence():

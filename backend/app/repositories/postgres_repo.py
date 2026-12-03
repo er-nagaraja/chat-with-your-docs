@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 import json
 import logging
+import re
 from uuid import uuid4
 from pgvector.psycopg import register_vector
 import psycopg
@@ -19,6 +20,14 @@ from app.core.schemas import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _build_fts_or_query(query_text: str) -> str:
+    """Build a safe PostgreSQL OR tsquery string from alphanumeric query tokens."""
+    raw_tokens = re.findall(r"[a-zA-Z0-9]+", query_text)
+    tokens = [t for t in raw_tokens if len(t) >= 2] or raw_tokens
+    unique_tokens = list(dict.fromkeys(tokens))[:24]
+    return " | ".join(unique_tokens)
 
 
 class PostgresRepository:
@@ -512,39 +521,40 @@ class PostgresRepository:
         document_ids: list[str] | None = None,
         top_k: int = 20,
     ) -> list[str]:
-        if not query_text.strip() or (document_ids is not None and len(document_ids) == 0):
+        or_query = _build_fts_or_query(query_text)
+        if not or_query or (document_ids is not None and len(document_ids) == 0):
             return []
 
+        doc_filter = "AND c.document_id = ANY(%s)" if document_ids is not None else ""
+        params: list[object] = [or_query, query_text, session_id]
+        if document_ids is not None:
+            params.append(document_ids)
+        params.append(top_k)
+
+        query = f"""
+            WITH q AS (
+                SELECT
+                    to_tsquery('english', %s) AS or_q,
+                    plainto_tsquery('english', %s) AS and_q
+            )
+            SELECT
+                c.id,
+                (
+                    ts_rank(c.tsv, q.or_q)
+                    + CASE WHEN c.tsv @@ q.and_q THEN ts_rank_cd(c.tsv, q.and_q) + 1.0 ELSE 0.0 END
+                ) AS rank
+            FROM document_chunks c
+            INNER JOIN documents d ON d.id = c.document_id
+            CROSS JOIN q
+            WHERE d.status = 'ready'
+              AND c.session_id = %s
+              {doc_filter}
+              AND c.tsv @@ q.or_q
+            ORDER BY rank DESC
+            LIMIT %s
+        """
         with self.pool.connection() as conn:
-            if document_ids is not None:
-                rows = conn.execute(
-                    """
-                    SELECT c.id, ts_rank_cd(c.tsv, plainto_tsquery('english', %s)) AS rank
-                    FROM document_chunks c
-                    INNER JOIN documents d ON d.id = c.document_id
-                    WHERE d.status = 'ready'
-                      AND c.session_id = %s
-                      AND c.document_id = ANY(%s)
-                      AND c.tsv @@ plainto_tsquery('english', %s)
-                    ORDER BY rank DESC
-                    LIMIT %s
-                    """,
-                    (query_text, session_id, document_ids, query_text, top_k),
-                ).fetchall()
-            else:
-                rows = conn.execute(
-                    """
-                    SELECT c.id, ts_rank_cd(c.tsv, plainto_tsquery('english', %s)) AS rank
-                    FROM document_chunks c
-                    INNER JOIN documents d ON d.id = c.document_id
-                    WHERE d.status = 'ready'
-                      AND c.session_id = %s
-                      AND c.tsv @@ plainto_tsquery('english', %s)
-                    ORDER BY rank DESC
-                    LIMIT %s
-                    """,
-                    (query_text, session_id, query_text, top_k),
-                ).fetchall()
+            rows = conn.execute(query, params).fetchall()
         return [r[0] for r in rows]
 
     # ------------------------------------------------------------------

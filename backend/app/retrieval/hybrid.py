@@ -1,7 +1,6 @@
 import mlflow
 from app.core.schemas import Citation, DocumentChunk
 from app.repositories.postgres_repo import PostgresRepository
-from app.retrieval.bm25 import bm25_search
 from app.retrieval.embeddings import EmbeddingProvider
 
 
@@ -19,7 +18,7 @@ def reciprocal_rank_fusion(
 
 
 class HybridRetriever:
-    """Combines pgvector dense similarity and PostgreSQL FTS + BM25 lexical search via RRF."""
+    """Combines pgvector dense similarity and PostgreSQL FTS lexical search via RRF."""
 
     def __init__(
         self,
@@ -58,7 +57,7 @@ class HybridRetriever:
                 if cid in chunk_by_id
             ]
 
-        pg_fts_ids = [
+        fts_ids = [
             cid
             for cid in self.repo.fts_search(
                 session_id=session_id,
@@ -68,19 +67,17 @@ class HybridRetriever:
             )
             if cid in chunk_by_id
         ]
-        bm25_ids = bm25_search(query, scoped_chunks, top_k=20)
-        lexical_ids = [cid for cid, _ in reciprocal_rank_fusion([pg_fts_ids, bm25_ids])[:20]]
 
-        if dense_ids and lexical_ids:
+        if dense_ids and fts_ids:
             strategy = "pgvector-fts-rrf"
         elif dense_ids:
             strategy = "pgvector-dense"
-        elif lexical_ids:
-            strategy = "pg-fts-bm25"
+        elif fts_ids:
+            strategy = "pg-fts"
         else:
             strategy = "document-opening-fallback"
 
-        fused = reciprocal_rank_fusion([dense_ids, lexical_ids])
+        fused = reciprocal_rank_fusion([dense_ids, fts_ids])
 
         if not fused:
             fused = [(c.id, 0.01) for c in scoped_chunks[:top_k]]
