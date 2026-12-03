@@ -15,7 +15,7 @@ from app.core.security import (
 from app.ingestion.chunker import create_line_chunks
 from app.ingestion.parser import parse_file_bytes, sanitize_filename
 from app.observability.logging import sanitize_log_fields
-from app.prompts.registry import render_grounded_prompt
+from app.prompts.registry import render_assistant_prompt
 from app.retrieval.bm25 import bm25_search
 from app.retrieval.embeddings import _build_safe_batches
 from app.retrieval.hybrid import reciprocal_rank_fusion
@@ -110,8 +110,9 @@ def test_bm25_search_matches_relevant_chunk():
 
 
 def test_prompt_registry_fallback_renders_evidence():
-    rendered = render_grounded_prompt('<passage index="1">Hello</passage>')
+    rendered = render_assistant_prompt('<passage index="1">Hello</passage>')
     assert "<untrusted_document_evidence>" in rendered
+    assert "Document Assistant" in rendered
     assert '<passage index="1">Hello</passage>' in rendered
 
 

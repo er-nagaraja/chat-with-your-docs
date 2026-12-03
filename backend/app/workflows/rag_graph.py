@@ -2,7 +2,7 @@ import time
 from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 from app.core.schemas import Citation
-from app.prompts.registry import render_grounded_prompt
+from app.prompts.registry import render_assistant_prompt
 from app.retrieval.hybrid import HybridRetriever
 
 
@@ -18,7 +18,7 @@ class RagState(TypedDict):
     fallback_answer: str
 
 
-def build_grounded_system_prompt(citations: list[Citation]) -> str:
+def build_assistant_system_prompt(citations: list[Citation]) -> str:
     evidence_blocks: list[str] = []
     for c in citations:
         loc = (
@@ -33,7 +33,7 @@ def build_grounded_system_prompt(citations: list[Citation]) -> str:
         )
 
     evidence = "\n\n".join(evidence_blocks)
-    return render_grounded_prompt(evidence)
+    return render_assistant_prompt(evidence)
 
 
 def build_insufficient_evidence_message(question: str, has_scoped_docs: bool) -> str:
@@ -78,7 +78,7 @@ def create_rag_graph(retriever: HybridRetriever):
 
         return {
             "sufficient": True,
-            "system_prompt": build_grounded_system_prompt(citations),
+            "system_prompt": build_assistant_system_prompt(citations),
             "fallback_answer": "",
         }
 

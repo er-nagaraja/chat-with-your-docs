@@ -19,7 +19,7 @@ class Settings(BaseSettings):
 
     # Docker Model Runner (injected by Compose `models:` or configured via .env)
     llm_url: str = "http://model-runner.docker.internal/engines/v1"
-    llm_model: str = "ai/gemma3"
+    llm_model: str = "ai/gemma4:e2b"
 
     embedding_url: str = "http://model-runner.docker.internal/engines/v1"
     embedding_model: str = "ai/embeddinggemma-2:740m"
@@ -55,7 +55,7 @@ class Settings(BaseSettings):
     mlflow_tracking_uri: str = ""
     mlflow_experiment_name: str = "chat-with-your-docs"
     mlflow_public_url: str = "http://localhost:5000"
-    mlflow_prompt_name: str = "chat-with-your-docs-grounded-rag"
+    mlflow_prompt_name: str = "chat-with-your-docs-assistant"
     mlflow_prompt_alias: str = "production"
 
     # CORS

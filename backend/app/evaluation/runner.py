@@ -16,7 +16,7 @@ from app.observability.mlflow_setup import init_mlflow, is_mlflow_enabled
 from app.repositories.postgres_repo import PostgresRepository
 from app.retrieval.embeddings import EmbeddingProvider
 from app.retrieval.hybrid import HybridRetriever
-from app.workflows.rag_graph import build_grounded_system_prompt
+from app.workflows.rag_graph import build_assistant_system_prompt
 
 logger = logging.getLogger(__name__)
 DATASET_PATH = Path(__file__).resolve().parents[2] / "evaluations" / "dataset.json"
@@ -163,7 +163,7 @@ def run_evaluation(
                     resp = llm_client.chat.completions.create(
                         model=settings.llm_model,
                         messages=[
-                            {"role": "system", "content": build_grounded_system_prompt(citations)},
+                            {"role": "system", "content": build_assistant_system_prompt(citations)},
                             {"role": "user", "content": case["question"]},
                         ],
                     )

@@ -192,7 +192,7 @@ async def chat(body: ChatRequest, request: Request, response: Response):
                     retrieval_ms = 0
                     sufficient = True
                     system_prompt = (
-                        "You are a friendly, helpful document intelligence assistant. "
+                        "You are a friendly, helpful Document Assistant. "
                         "Reply briefly and naturally to the user's greeting and invite them "
                         "to ask a question about their uploaded documents."
                     )
